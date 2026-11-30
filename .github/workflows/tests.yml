@@ -63,6 +63,10 @@ jobs:
 
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist
+        env:
+          # A PR checkout has no branch, so Composer can't tell this package is 3.x and SmartArray's
+          # itools/smartstring ^3.0 doesn't match. dev-main maps to 3.x-dev through the branch-alias.
+          COMPOSER_ROOT_VERSION: dev-main
 
       - name: Run tests
         run: vendor/bin/phpunit --colors=always
