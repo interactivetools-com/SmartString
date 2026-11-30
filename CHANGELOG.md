@@ -6,7 +6,7 @@
 
 ## [3.0.0] - 2026-10-16
 
-> **Bundled with CMS Builder v3.85**
+> **Bundled with CMS Builder v4.0.0**
 
 The headlines: HTML-encoded output is ~4x faster than v2.7.0, method names now
 match SmartArray (old names keep working), and new `wrap()`/`wrapHtml()`

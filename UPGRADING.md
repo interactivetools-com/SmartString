@@ -17,7 +17,7 @@ Full lists of what changed per release: [CHANGELOG.md](CHANGELOG.md).
 ## v3.0.0
 
 *Follow this section when upgrading from SmartString before v3.0.0
-(or CMS Builder before 3.85).*
+(or CMS Builder before 4.0.0).*
 
 ### Chains after `->nl2br()`
 
@@ -83,7 +83,7 @@ Full lists of what changed per release: [CHANGELOG.md](CHANGELOG.md).
 ## v2.7.0
 
 *Follow this section when upgrading from SmartString before v2.7.0
-(or CMS Builder before 3.85).*
+(or CMS Builder before 4.0.0).*
 
 ### Parameter renames (named arguments only)
 
