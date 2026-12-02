@@ -231,9 +231,10 @@ When the query returns no row, `$article` is an empty
 [SmartArray](https://github.com/interactivetools-com/SmartArray) record and
 `->num` reads as missing (same missing rules), so the guard fires.
 
-The messages are HTML-encoded automatically. They often interpolate user
-input (`->orDie("Bad id: $id")`) and may be echoed into a page, so the
-guards encode rather than trusting every error handler to do it.
+`or404()` and `orDie()` HTML-encode the message when they print it, so it
+can include user input (`->orDie("Bad id: $id")`). The exception from
+`orThrow()` holds the message as plain text, the same as PHP's own
+exceptions.
 
 How each guard differs:
 
@@ -244,8 +245,9 @@ How each guard differs:
 - **`orDie($text)`** exits with code 1, so CLI scripts and cron jobs see a
   failure instead of success.
 - **`orThrow($text)`** throws a `RuntimeException` for your error handler.
-  Handlers that want plain text (CLI, logs) can decode the message with
-  `htmlspecialchars_decode($e->getMessage(), ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5)`.
+  The message is plain text, so it goes to a log or the command line as is,
+  and a handler that shows it on a page encodes it first with
+  `htmlspecialchars($e->getMessage())`.
 - **`orRedirect($url)`** checks `headers_sent()` and a blank `$url` (null or
   `""`) immediately and throws if either fails, even when the value is
   present, so a misplaced redirect fails on the first request instead of

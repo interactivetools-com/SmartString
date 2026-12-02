@@ -16,8 +16,8 @@ use JsonSerializable;
 use RuntimeException;
 
 // import built-ins so calls resolve at compile time instead of per-call lookups; NamespacedCallsTest keeps this list exact
-use function array_slice, basename, class_exists, count, date, error_clear_last, error_get_last, get_debug_type, header, headers_sent, html_entity_decode, htmlspecialchars, http_response_code, implode, in_array, is_array, is_bool, is_callable, is_finite, is_float, is_int, is_null, is_numeric, is_object, is_scalar, is_string, json_decode, json_encode, max, mb_strlen, mb_strrpos, mb_substr, method_exists, nl2br, number_format, ob_end_clean, preg_last_error, preg_last_error_msg, preg_match, preg_replace, preg_split, str_replace, strip_tags, strlen, strspn, strtolower, strtotime, strtr, substr, trigger_error, trim, urlencode;
-use const ENT_DISALLOWED, ENT_HTML5, ENT_QUOTES, ENT_SUBSTITUTE, E_USER_WARNING, JSON_HEX_AMP, JSON_HEX_APOS, JSON_HEX_QUOT, JSON_HEX_TAG, JSON_INVALID_UTF8_SUBSTITUTE, JSON_THROW_ON_ERROR, JSON_UNESCAPED_SLASHES, PHP_INT_MAX, PHP_INT_MIN, PHP_OS_FAMILY, PHP_VERSION_ID, PREG_INTERNAL_ERROR, PREG_SPLIT_NO_EMPTY;
+use function array_slice, basename, class_exists, count, date, error_clear_last, error_get_last, get_debug_type, header, headers_sent, html_entity_decode, htmlspecialchars, htmlspecialchars_decode, http_response_code, implode, in_array, ini_get, is_array, is_bool, is_callable, is_finite, is_float, is_int, is_null, is_numeric, is_object, is_scalar, is_string, json_decode, json_encode, max, mb_strlen, mb_strrpos, mb_substr, method_exists, nl2br, number_format, ob_end_clean, preg_last_error, preg_last_error_msg, preg_match, preg_replace, preg_split, str_replace, strip_tags, strlen, strspn, strtolower, strtotime, strtr, substr, trigger_error, trim, urlencode;
+use const ENT_COMPAT, ENT_DISALLOWED, ENT_HTML5, ENT_QUOTES, ENT_SUBSTITUTE, E_USER_WARNING, JSON_HEX_AMP, JSON_HEX_APOS, JSON_HEX_QUOT, JSON_HEX_TAG, JSON_INVALID_UTF8_SUBSTITUTE, JSON_THROW_ON_ERROR, JSON_UNESCAPED_SLASHES, PHP_INT_MAX, PHP_INT_MIN, PHP_OS_FAMILY, PHP_VERSION_ID, PREG_INTERNAL_ERROR, PREG_SPLIT_NO_EMPTY;
 
 /**
  * SmartString class provides a fluent interface for various string and numeric manipulations.
@@ -1055,21 +1055,18 @@ final class SmartString implements JsonSerializable, IteratorAggregate
     /**
      * Throws RuntimeException with message if the current value is missing (null or ""), zero is not considered missing
      *
-     * SECURITY: The message is intentionally HTML-encoded: exception handlers often echo messages into
-     * a page, and messages often interpolate user input (e.g. ->orThrow("Bad id: $id")). Encoding at
-     * throw time keeps every handler safe. Handlers that want plain text (CLI, logs) can decode with:
+     * SECURITY: the message is plain text, like PHP's own exception messages, and can hold user
+     * input (e.g. ->orThrow("Bad id: $id")). HTML-encode it before printing it into a page:
      *
-     *     htmlspecialchars_decode($e->getMessage(), ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5)
+     *     echo htmlspecialchars($e->getMessage());
      *
-     * Pass those exact flags - the ENT_HTML401 default doesn't decode the &apos; this encoding produces.
-     *
-     * @param string|SmartString|SmartNull $text Plain-text message; HTML-encoded automatically before being used as the exception message.
+     * @param string|SmartString|SmartNull $text Plain-text message, used as the exception message as is. A SmartString passes its raw value, not its encoded output.
      * @throws RuntimeException If the value is missing (null or "")
      */
     public function orThrow(string|SmartString|SmartNull $text): SmartString
     {
         if ($this->rawData === null || $this->rawData === '') { // isMissing(), inlined for speed
-            $text = self::h(is_string($text) ? $text : (string)self::getRawValue($text)); // SECURITY: intentional encode, do not remove (see docblock)
+            $text = is_string($text) ? $text : (string)self::getRawValue($text); // fast path: skip getRawValue() for plain values
             throw new RuntimeException($text);
         }
         return $this;
@@ -1125,8 +1122,7 @@ final class SmartString implements JsonSerializable, IteratorAggregate
     public function map(callable|string $callback, mixed ...$args): SmartString
     {
         if (!is_callable($callback)) {
-            $name = self::h($callback); // SECURITY: encode the caller-supplied name - handlers often echo exception messages into pages
-            throw new InvalidArgumentException("Function `$name` is not callable");
+            throw new InvalidArgumentException("Function `$callback` is not callable");
         }
 
         $newValue = $callback($this->rawData, ...$args);
@@ -1175,7 +1171,10 @@ final class SmartString implements JsonSerializable, IteratorAggregate
                 return new SmartString(null);
             }
             $reason = error_get_last()['message'] ?? preg_last_error_msg();
-            throw new InvalidArgumentException("pregReplace(): " . self::h($reason)); // SECURITY: PHP's error text echoes pattern characters - handlers often echo exception messages into pages
+            if (ini_get('html_errors')) { // with html_errors on, PHP HTML-encodes its warning text (ENT_COMPAT), so decode it back to plain text
+                $reason = htmlspecialchars_decode($reason, ENT_COMPAT);
+            }
+            throw new InvalidArgumentException("pregReplace(): " . $reason);
         }
         return new SmartString($newValue);
     }
@@ -1217,10 +1216,8 @@ final class SmartString implements JsonSerializable, IteratorAggregate
      */
     public function getIterator(): Iterator
     {
-        // SECURITY: encode the preview - exception handlers often echo messages into pages (see orThrow)
-        $preview = self::h($this->valuePreview());
         throw new RuntimeException(
-            "Can't foreach over SmartString $preview - it holds a single value, not a collection. " .
+            "Can't foreach over SmartString {$this->valuePreview()} - it holds a single value, not a collection. " .
             "Did you mean to loop the SmartArray row or result set it came from?",
         );
     }
@@ -1240,10 +1237,6 @@ final class SmartString implements JsonSerializable, IteratorAggregate
      */
     public function __get(string $property): SmartString
     {
-        // SECURITY: encode the caller-supplied name - error handlers often echo messages into pages (see orThrow).
-        // Real method names encode to themselves, so the method_exists branch below is unaffected.
-        $property = self::h($property);
-
         // throw unknown property warning
         // PHP Default Error: Warning: Undefined property: stdClass::$property in /path/to/template.php on line 28
         if (method_exists($this, $property)) {
@@ -1339,7 +1332,6 @@ final class SmartString implements JsonSerializable, IteratorAggregate
 
         // throw unknown method Error
         // PHP Default Error: Fatal error: Uncaught Error: Call to undefined method SmartString::method() in /path/to/template.php:17
-        $method     = self::h($method); // SECURITY: encode the caller-supplied name - exception handlers often echo messages into pages (see orThrow)
         $suggestion ??= "see the SmartString docs for available methods.";
         $class      = self::stripNamespace(self::class);
         $error      = "Call to undefined method $class->$method(), $suggestion\n" . self::occurredInFile();
@@ -1370,7 +1362,6 @@ final class SmartString implements JsonSerializable, IteratorAggregate
 
         // throw unknown method Error
         // PHP Default Error: Fatal error: Uncaught Error: Call to undefined method SmartString::method() in /path/to/template.php:17
-        $method    = self::h($method); // SECURITY: encode the caller-supplied name - exception handlers often echo messages into pages (see orThrow)
         $baseClass = self::stripNamespace(self::class);
         $error     = "Call to undefined method $baseClass::$method(), see the SmartString docs for available methods.\n";
         $error     .= self::occurredInFile();

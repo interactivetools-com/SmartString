@@ -4,7 +4,7 @@
 > per version - tagged releases roll up every change since the previous tag.
 > Versions bundled with CMS Builder are marked on their sections.
 
-## [3.0.0] - 2026-10-16
+## [3.0.1] - 2026-12-01
 
 > **Bundled with CMS Builder v4.0.0**
 
@@ -70,6 +70,9 @@ These still work - no changes required.
 
 ### Behavior changes
 
+- **Exception and warning messages are plain text**, like PHP's own,
+  including the `orThrow()` message. Encode one before printing it into a
+  page. See [UPGRADING.md](UPGRADING.md)
 - **`nl2br()` ends the chain** - it returns a string, so it must be the
   last call. See [UPGRADING.md](UPGRADING.md)
 - **Math chains recover after a fallback** -
@@ -102,9 +105,8 @@ These still work - no changes required.
 Also: `pregReplace()` passes `""` through unchanged and returns null when
 PCRE hits a limit, `int()` caps out-of-range floats at `PHP_INT_MAX` or
 `PHP_INT_MIN`, `orRedirect()` throws on a blank URL, `or404()` works
-mid-page, `foreach` over a SmartString throws, `print_r()` and
-`var_dump()` show just the stored value, and error messages HTML-encode
-the names they print.
+mid-page, `foreach` over a SmartString throws, and `print_r()` and
+`var_dump()` show just the stored value.
 
 ## [2.7.0] - 2026-07-07
 

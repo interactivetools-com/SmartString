@@ -46,15 +46,14 @@ class MagicMethodsTest extends SmartStringTestCase
         $this->assertSmartString(null, $result);
     }
 
-    public function testGetEncodesAttackerSuppliedPropertyName(): void
+    public function testGetWarningHasPropertyNameAsPlainText(): void
     {
-        // SECURITY: dynamic property names can carry request data
-        // ($col = $_GET['sort']; $row->title->$col) and error handlers often
-        // echo messages into pages, so the name must arrive encoded
-        $property = '<script>alert(1)</script>';
+        // dynamic property names can carry request data ($col = $_GET['sort'];
+        // $row->title->$col). The warning is plain text: whatever prints it encodes it
+        $property = '<b>O\'Brien & "co"</b>';
         $result   = $this->expectUserWarning(
             fn() => SmartString::new('x')->$property,
-            "Undefined property: SmartString->&lt;script&gt;alert(1)&lt;/script&gt;\n"
+            "Undefined property: SmartString-><b>O'Brien & \"co\"</b>\n"
         );
         $this->assertSmartString(null, $result);
     }
@@ -230,13 +229,12 @@ class MagicMethodsTest extends SmartStringTestCase
         );
     }
 
-    public function testUnknownMethodEncodesAttackerSuppliedName(): void
+    public function testUnknownMethodErrorHasNameAsPlainText(): void
     {
-        // SECURITY: same rule as __get() - exception handlers often echo
-        // messages into pages, so the name must arrive encoded
-        $method = '<script>alert(1)</script>';
+        // same rule as __get(): the message is plain text, whatever prints it encodes it
+        $method = '<b>O\'Brien & "co"</b>';
         $this->assertUndefinedMethodError(
-            "Call to undefined method SmartString->&lt;script&gt;alert(1)&lt;/script&gt;(), see the SmartString docs for available methods.\n",
+            "Call to undefined method SmartString-><b>O'Brien & \"co\"</b>(), see the SmartString docs for available methods.\n",
             fn() => SmartString::new('x')->$method()
         );
     }
@@ -271,13 +269,12 @@ class MagicMethodsTest extends SmartStringTestCase
         );
     }
 
-    public function testUnknownStaticMethodEncodesAttackerSuppliedName(): void
+    public function testUnknownStaticMethodErrorHasNameAsPlainText(): void
     {
-        // SECURITY: same rule as __get() - exception handlers often echo
-        // messages into pages, so the name must arrive encoded
-        $method = '<script>alert(1)</script>';
+        // same rule as __get(): the message is plain text, whatever prints it encodes it
+        $method = '<b>O\'Brien & "co"</b>';
         $this->assertUndefinedMethodError(
-            "Call to undefined method SmartString::&lt;script&gt;alert(1)&lt;/script&gt;(), see the SmartString docs for available methods.\n",
+            "Call to undefined method SmartString::<b>O'Brien & \"co\"</b>(), see the SmartString docs for available methods.\n",
             fn() => SmartString::$method()
         );
     }
@@ -322,8 +319,7 @@ class MagicMethodsTest extends SmartStringTestCase
             }
         } catch (RuntimeException $e) {
             $threw = true;
-            // fully encoded, same flags as orThrow: exception handlers echo messages into pages
-            $this->assertStringContainsString('Can\'t foreach over SmartString &quot;red,green,blue&quot;', $e->getMessage());
+            $this->assertStringContainsString('Can\'t foreach over SmartString "red,green,blue"', $e->getMessage());
             $this->assertStringContainsString('single value, not a collection', $e->getMessage());
         }
 
@@ -331,21 +327,19 @@ class MagicMethodsTest extends SmartStringTestCase
         $this->assertTrue($threw, 'Expected RuntimeException was not thrown');
     }
 
-    public function testForeachExceptionEncodesQuotesInTheValue(): void
+    public function testForeachMessageHasValueAsPlainText(): void
     {
-        // a raw quote in a DB value must not survive into the message, or an error
-        // page echoing it into an attribute gets attribute breakout
+        // the message is plain text, whatever prints it encodes it
         $threw      = false;
         $loopedTags = [];
 
         try {
-            foreach (SmartString::new('" onmouseover=alert(1) x') as $tag) {
+            foreach (SmartString::new('<b>O\'Brien & "co"</b>') as $tag) {
                 $loopedTags[] = $tag;
             }
         } catch (RuntimeException $e) {
             $threw = true;
-            $this->assertStringNotContainsString('"', $e->getMessage());
-            $this->assertStringContainsString('&quot; onmouseover=', $e->getMessage()); // preview truncates at 20 chars
+            $this->assertStringContainsString('SmartString "<b>O\'Brien & "co"</b..." - it holds', $e->getMessage()); // the preview stops at 20 characters
         }
 
         $this->assertSame([], $loopedTags, 'foreach body should never run');

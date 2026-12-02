@@ -24,8 +24,9 @@ use RuntimeException;
  * The headers the guards send are asserted by serving the same script through
  * PHP's built-in server, where responses carry real headers.
  *
- * A set404Handler() handler gets or404()'s message as plain text and encodes
- * it itself; every other path here HTML-encodes the message.
+ * or404()'s built-in page and orDie() print the message, so they HTML-encode
+ * it. orThrow()'s exception message and a set404Handler() handler get it as
+ * plain text, and whatever prints it encodes it.
  *
  * n/a dimensions: the formatting settings, immutability (guards return $this,
  * pinned here as instance identity).
@@ -115,33 +116,32 @@ class EmptyGuardsTest extends SmartStringTestCase
     //region orThrow()
 
     /**
-     * The SECURITY contract: the message is HTML-encoded at throw time so
-     * exception handlers that echo into a page stay safe.
+     * The message is plain text, like PHP's own exception messages: whatever
+     * prints it encodes it for where it goes.
      */
-    public function testOrThrowThrowsEncodedMessage(): void
+    public function testOrThrowMessageIsPlainText(): void
     {
         // the fail() sentinel stays outside the try: PHPUnit's AssertionFailedError
         // is itself a RuntimeException, so a fail() inside would land in the catch
         $threw = false;
         try {
-            SmartString::new(null)->orThrow("Bad <id> & 'quote'");
+            SmartString::new(null)->orThrow('<b>O\'Brien & "co"</b>');
         } catch (RuntimeException $e) {
             $threw = true;
-            $this->assertSame('Bad &lt;id&gt; &amp; &apos;quote&apos;', $e->getMessage());
+            $this->assertSame('<b>O\'Brien & "co"</b>', $e->getMessage());
         }
         $this->assertTrue($threw, 'Expected RuntimeException was not thrown');
     }
 
-    public function testOrThrowEncodesSmartStringMessageOnce(): void
+    public function testOrThrowUsesSmartStringRawValue(): void
     {
-        // a SmartString message unwraps to its raw value first, so it encodes
-        // once at throw time instead of double-encoding the __toString output
+        // a SmartString message unwraps to its raw value, not its encoded __toString output
         $threw = false;
         try {
-            SmartString::new(null)->orThrow(SmartString::new("Bad <id> & 'quote'"));
+            SmartString::new(null)->orThrow(SmartString::new('<b>O\'Brien & "co"</b>'));
         } catch (RuntimeException $e) {
             $threw = true;
-            $this->assertSame('Bad &lt;id&gt; &amp; &apos;quote&apos;', $e->getMessage());
+            $this->assertSame('<b>O\'Brien & "co"</b>', $e->getMessage());
         }
         $this->assertTrue($threw, 'Expected RuntimeException was not thrown');
     }
@@ -150,19 +150,6 @@ class EmptyGuardsTest extends SmartStringTestCase
     {
         $this->expectException(RuntimeException::class);
         SmartString::new('')->orThrow('missing');
-    }
-
-    public function testOrThrowMessageDecodesBackToPlainText(): void
-    {
-        // the docblock's recovery recipe for CLI/log handlers
-        $threw = false;
-        try {
-            SmartString::new(null)->orThrow("Bad <id> & 'quote'");
-        } catch (RuntimeException $e) {
-            $threw = true;
-            $this->assertSame("Bad <id> & 'quote'", htmlspecialchars_decode($e->getMessage(), ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5));
-        }
-        $this->assertTrue($threw, 'Expected RuntimeException was not thrown');
     }
 
     //endregion
@@ -398,7 +385,7 @@ class EmptyGuardsTest extends SmartStringTestCase
 
     /**
      * orDie exits 1 so CLI and cron callers see a failure, not success.
-     * The message is HTML-encoded (same SECURITY contract as orThrow).
+     * The message is HTML-encoded, since orDie() prints it.
      */
     public function testOrDieOutputsEncodedMessageAndExits1(): void
     {

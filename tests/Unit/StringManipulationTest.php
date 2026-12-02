@@ -358,6 +358,40 @@ class StringManipulationTest extends SmartStringTestCase
         SmartString::new('test')->pregReplace('/[/', 'X');
     }
 
+    /**
+     * PHP's error text names the delimiter or modifier it rejected, and with
+     * html_errors on, PHP HTML-encodes that text. The message is plain text
+     * on either setting.
+     */
+    #[DataProvider('pregReplacePatternErrorProvider')]
+    public function testPregReplaceErrorIsPlainText(string $htmlErrors, string $pattern, string $expectedMessage): void
+    {
+        $previous = ini_set('html_errors', $htmlErrors);
+        $message  = null;
+        try {
+            SmartString::new('test')->pregReplace($pattern, 'X');
+        } catch (InvalidArgumentException $e) {
+            $message = $e->getMessage();
+        } finally {
+            ini_set('html_errors', $previous);
+        }
+        $this->assertSame($expectedMessage, $message);
+    }
+
+    public static function pregReplacePatternErrorProvider(): array
+    {
+        return [
+            'html_errors off, <' => ['0', '/x/<', "pregReplace(): preg_replace(): Unknown modifier '<'"],
+            'html_errors on, <'  => ['1', '/x/<', "pregReplace(): preg_replace(): Unknown modifier '<'"],
+            'html_errors off, &' => ['0', '/x/&', "pregReplace(): preg_replace(): Unknown modifier '&'"],
+            'html_errors on, &'  => ['1', '/x/&', "pregReplace(): preg_replace(): Unknown modifier '&'"],
+            'html_errors off, "' => ['0', '"x', "pregReplace(): preg_replace(): No ending delimiter '\"' found"],
+            'html_errors on, "'  => ['1', '"x', "pregReplace(): preg_replace(): No ending delimiter '\"' found"],
+            'html_errors off, >' => ['0', '<x', "pregReplace(): preg_replace(): No ending matching delimiter '>' found"],
+            'html_errors on, >'  => ['1', '<x', "pregReplace(): preg_replace(): No ending matching delimiter '>' found"],
+        ];
+    }
+
     public function testPregReplaceInvalidUtf8WithUnicodePatternReturnsNull(): void
     {
         // Broken data goes null so or() fallbacks fire; only broken patterns throw
@@ -456,12 +490,12 @@ class StringManipulationTest extends SmartStringTestCase
         SmartString::new('test')->map('non_existent_function');
     }
 
-    public function testMapEncodesUncallableNameInError(): void
+    public function testMapErrorHasUncallableNameAsPlainText(): void
     {
-        // exception messages can end up in HTML error pages, so the name is encoded
+        // the message is plain text, whatever prints it encodes it
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage("Function `&lt;b&gt;bad&lt;/b&gt;` is not callable");
-        SmartString::new('test')->map('<b>bad</b>');
+        $this->expectExceptionMessage('Function `<b>O\'Brien & "co"</b>` is not callable');
+        SmartString::new('test')->map('<b>O\'Brien & "co"</b>');
     }
 
     public function testMapRejectsNonScalarReturn(): void

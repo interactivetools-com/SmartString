@@ -226,17 +226,17 @@ Placement of `or()` changes meaning: `->or(0)->numberFormat(2)` → `"0.00"`
 ## Guards
 
 Stop the page when the value is missing (null or `""`; zero passes).
-Otherwise return `$this` unchanged for chaining. Message/`$text` params are
-HTML-encoded automatically (messages often interpolate user input); a
-SmartString message unwraps first, so it is encoded once, not twice. The
-exception is a `set404Handler()` handler, which gets `or404()`'s message
-unencoded.
+Otherwise return `$this` unchanged for chaining. When `or404()` and `orDie()`
+print `$text`, they HTML-encode it (messages often interpolate user input); a
+SmartString message unwraps first, so it is encoded once, not twice. An
+`orThrow()` exception and a `set404Handler()` handler get the message as
+plain text: HTML-encode it before printing it into a page.
 
 | Method                              | On missing                                                                                                                                               |
 |-------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `or404(?string $text = null): self` | HTTP 404 + minimal HTML page (or the `set404Handler()` page) + `exit(1)`. Default text "The requested URL was not found on this server."                 |
 | `orDie(string $text): self`         | Echo encoded text + `exit(1)` (failure code for CLI/cron)                                                                                                |
-| `orThrow(string $text): self`       | `throw new RuntimeException($encodedText)`. Decode for logs/CLI with `htmlspecialchars_decode($msg, ENT_QUOTES \| ENT_SUBSTITUTE \| ENT_HTML5)`          |
+| `orThrow(string $text): self`       | `throw new RuntimeException($text)`, plain text. Encode before printing: `htmlspecialchars($e->getMessage())`                                            |
 | `orRedirect(string $url): self`     | 302 + `Location: $url` + `exit`. A SmartString `$url` unwraps raw (no `&amp;` in the header). Checks `headers_sent()` and a blank `$url` IMMEDIATELY (throws RuntimeException even when value present, so misuse fails on first request) |
 
 ```php
@@ -317,8 +317,8 @@ print_r($str);        // shows the original (raw) value
 
 - **InvalidArgumentException**: `pregReplace()` invalid pattern, `map()`
   non-callable or non-scalar return, `getRawValue()` unsupported type.
-- **RuntimeException**: `orThrow()` (message HTML-encoded), `orRedirect()`
-  when headers already sent, foreach over a SmartString.
+- **RuntimeException**: `orThrow()`, `orRedirect()` when headers already
+  sent, foreach over a SmartString.
 - **Error** (PHP native): undefined method calls, with did-you-mean
   suggestions for ~100 common alias names (`truncate` → `maxChars`,
   `escapeHtml` → `htmlEncode`, `fallback` → `or`, ...).
@@ -328,6 +328,11 @@ print_r($str);        // shows the original (raw) value
 
 RuntimeException (from `orThrow()`) is the only type to catch in normal
 operation - everything else means code to fix.
+
+Exception, warning and deprecation messages are plain text, like PHP's own,
+and can hold caller input (the `orThrow()` text, a method or property name).
+HTML-encode a message before printing it into a page:
+`htmlspecialchars($e->getMessage())`.
 
 ## Gotchas Quick Reference
 

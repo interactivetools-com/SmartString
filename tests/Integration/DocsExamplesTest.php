@@ -307,7 +307,7 @@ class DocsExamplesTest extends SmartStringTestCase
         $total = SmartString::new(0)->add(10)->add(SmartString::new('1,234')->multiply(2));  // comma makes it non-numeric
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('Total couldn&apos;t be calculated');
+        $this->expectExceptionMessage("Total couldn't be calculated");
         $total->orThrow("Total couldn't be calculated");
     }
 

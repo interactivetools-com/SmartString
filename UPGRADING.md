@@ -14,10 +14,27 @@ Full lists of what changed per release: [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
-## v3.0.0
+## v3.0.1
 
-*Follow this section when upgrading from SmartString before v3.0.0
+*Follow this section when upgrading from SmartString before v3.0.1
 (or CMS Builder before 4.0.0).*
+
+### Messages are plain text
+
+> Exception, warning and deprecation messages are plain text, like PHP's
+> own. That includes the `orThrow()` message, which was HTML-encoded before.
+> A page that prints a message has to encode it:
+>
+> ```php
+> echo $e->getMessage();                    // before
+> echo htmlspecialchars($e->getMessage());  // after
+> ```
+>
+> Fix:
+>
+> - Search `getMessage()` and encode each one that's printed into a page
+> - Search `htmlspecialchars_decode(` and remove any that decoded a message
+>   for a log or the command line
 
 ### Chains after `->nl2br()`
 
