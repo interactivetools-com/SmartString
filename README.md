@@ -75,7 +75,7 @@ described in [SECURITY.md](SECURITY.md).
 ## Questions?
 
 This library was developed for CMS Builder. Post a message in our "CMS Builder" forum here:
-[https://www.interactivetools.com/forum/](https://www.interactivetools.com/forum/)
+[https://interactivetools.com/forum/](https://interactivetools.com/forum/)
 
 ## License
 
