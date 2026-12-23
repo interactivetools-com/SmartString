@@ -408,7 +408,7 @@ final class SmartString implements JsonSerializable, IteratorAggregate
      *   still reads right on a page served with the wrong charset. JavaScript reads each escape
      *   as the original character
      * - Substitutes malformed UTF-8 with � (U+FFFD) instead of throwing
-     * - INF, NAN, and recursion still throw JsonException - those are always code bugs
+     * - INF and NAN return `null`, since SmartString stores them as null
      *
      *     echo "<script>let title = {$title->jsonEncode()};</script>";
      *
